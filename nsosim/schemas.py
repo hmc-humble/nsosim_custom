@@ -36,7 +36,8 @@ _BONE_SPECIFIC_SUBJECT_KEYS = {
 _VALID_WRAP_TYPES = {"cylinder", "ellipsoid"}
 
 
-def validate_dict_bones(dict_bones, require_bones=None):
+def validate_dict_bones(dict_bones, require_bones=None, include_meniscus=True
+                        ):
     """
     Validate the dict_bones structure before pipeline entry.
 
@@ -47,7 +48,8 @@ def validate_dict_bones(dict_bones, require_bones=None):
         dict_bones: Dictionary mapping bone names to configuration dicts.
         require_bones: Optional list of bone names that must be present.
             Defaults to None (any non-empty dict is accepted).
-
+        include_meniscus: If True, meniscus entries are required; if False,
+            meniscus entries are ignored.
     Raises:
         ValidationError: If the structure is invalid, with a message
             describing exactly which key is missing or malformed.
@@ -59,13 +61,14 @@ def validate_dict_bones(dict_bones, require_bones=None):
         raise ValidationError("dict_bones is empty")
 
     if require_bones is not None:
-        missing = set(require_bones) - set(dict_bones.keys())
+        missing = set(require_bones) - set(dict_bones.keys()) - (set() if include_meniscus else {"meniscus"})
         if missing:
             raise ValidationError(f"Missing required bones: {sorted(missing)}")
 
     for bone_name, bone_dict in dict_bones.items():
         if bone_name == "meniscus":
-            _validate_meniscus_entry(bone_dict)
+            if include_meniscus:
+                _validate_meniscus_entry(bone_dict)
             continue
 
         if not isinstance(bone_dict, dict):
@@ -90,7 +93,7 @@ def validate_dict_bones(dict_bones, require_bones=None):
                 )
 
         # Bone-specific required keys
-        if bone_name in _BONE_SPECIFIC_SUBJECT_KEYS:
+        if bone_name in _BONE_SPECIFIC_SUBJECT_KEYS and include_meniscus:
             extra_required = _BONE_SPECIFIC_SUBJECT_KEYS[bone_name]
             missing = extra_required - set(bone_dict["subject"].keys())
             if missing:

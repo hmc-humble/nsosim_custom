@@ -153,6 +153,7 @@ def update_osim_model(
     dict_contact_mesh_files_update=DICT_CONTACT_MESHFILES_UPDATE,
     dict_ligament_stiffness_update=None,
     dict_joints_coords_to_update=None,
+    include_meniscus=True
 ):
     """
     Repoint a whole OpenSim model at new geometry, wrap surfaces, and attachments.
@@ -211,7 +212,8 @@ def update_osim_model(
             ligament's linear stiffness to ``default_stiffness * update_factor``.
         dict_joints_coords_to_update (dict or None): Optional extra joint default
             values to set, in addition to the patella update.
-
+        include_meniscus (bool): Whether to include meniscus geometry and 
+            contact in the model.
     """
 
     # Validate wrap objects structure before processing
@@ -219,8 +221,10 @@ def update_osim_model(
 
     # update the geometry files used for visualization & for contact force
     # simulations.
-    update_body_geometry_meshfile(model, dict_body_geometries_update)
-    update_contact_mesh_files(model, dict_contact_mesh_files_update)
+    update_body_geometry_meshfile(model, dict_body_geometries_update, 
+                                  include_meniscus=include_meniscus)
+    update_contact_mesh_files(model, dict_contact_mesh_files_update,
+                              include_meniscus=include_meniscus)
 
     # update the wrap objects for the model.
     update_wrap_objects(model, dict_wrap_objects)

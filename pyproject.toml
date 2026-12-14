@@ -33,7 +33,7 @@ dependencies = [
     "scipy",
     "pyvista",
     "vtk",
-    "pymskt",
+    "mskt",
     "nibabel",
 ]
 dynamic = ["version"]

@@ -337,6 +337,7 @@ def align_knee_osim_fit_nsm(
     seed=0,
     use_hybrid_optimizer=False,
     hybrid_config=None,
+    include_meniscus=True
 ):
     """
     Aligns all knee bones (femur, tibia, patella) and their cartilages, then fits NSMs.
@@ -397,7 +398,7 @@ def align_knee_osim_fit_nsm(
         set_global_seed(seed)
 
     # Validate dict_bones structure before processing
-    validate_dict_bones(dict_bones)
+    validate_dict_bones(dict_bones, include_meniscus=include_meniscus)
 
     # Ensure the femur (which provides the reference transform) is always processed first.
     # Python ≥3.7 preserves insertion order for normal dicts, but callers might build the
@@ -477,24 +478,26 @@ def align_knee_osim_fit_nsm(
                 dict_bones[bone]["subject"]["cart_filename"].replace(".vtk", "_nsm_recon_mm.vtk"),
             )
         )
-        if "med_men_mesh_nsm" in dict_bones[bone]["subject"].keys():
-            dict_bones[bone]["subject"]["med_men_mesh_nsm"].save_mesh(
-                os.path.join(
-                    folder_save_bones_,
-                    dict_bones[bone]["subject"]["med_men_filename"].replace(
-                        ".vtk", "_nsm_recon_mm.vtk"
-                    ),
+        
+        if include_meniscus:
+            if "med_men_mesh_nsm" in dict_bones[bone]["subject"].keys():
+                dict_bones[bone]["subject"]["med_men_mesh_nsm"].save_mesh(
+                    os.path.join(
+                        folder_save_bones_,
+                        dict_bones[bone]["subject"]["med_men_filename"].replace(
+                            ".vtk", "_nsm_recon_mm.vtk"
+                        ),
+                    )
                 )
-            )
-        if "lat_men_mesh_nsm" in dict_bones[bone]["subject"].keys():
-            dict_bones[bone]["subject"]["lat_men_mesh_nsm"].save_mesh(
-                os.path.join(
-                    folder_save_bones_,
-                    dict_bones[bone]["subject"]["lat_men_filename"].replace(
-                        ".vtk", "_nsm_recon_mm.vtk"
-                    ),
+            if "lat_men_mesh_nsm" in dict_bones[bone]["subject"].keys():
+                dict_bones[bone]["subject"]["lat_men_mesh_nsm"].save_mesh(
+                    os.path.join(
+                        folder_save_bones_,
+                        dict_bones[bone]["subject"]["lat_men_filename"].replace(
+                            ".vtk", "_nsm_recon_mm.vtk"
+                        ),
+                    )
                 )
-            )
         if "fibula_mesh_nsm" in dict_bones[bone]["subject"].keys():
             dict_bones[bone]["subject"]["fibula_mesh_nsm"].save_mesh(
                 os.path.join(

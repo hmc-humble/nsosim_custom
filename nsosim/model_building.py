@@ -816,7 +816,8 @@ DEFAULT_GEOMETRY_FILES = {
 }
 
 
-def save_geometry_files(folder_save_bones, path_save_model, geometry_dict=None):
+def save_geometry_files(folder_save_bones, path_save_model, 
+                        geometry_dict=None, include_meniscus=True):
     """Copy the newly generated geometry files into the OpenSim model's Geometry/ folder.
 
     Copies each per-bone mesh file (e.g. ``femur_nsm_recon_osim.stl``,
@@ -844,6 +845,9 @@ def save_geometry_files(folder_save_bones, path_save_model, geometry_dict=None):
     geometry_dict : dict or None
         {bone_name: [filename, ...]} mapping of files to copy. If None, uses
         DEFAULT_GEOMETRY_FILES.
+    include_meniscus : bool
+        Whether to include meniscus files from the geometry list in the copy. 
+        If False, skips any files with 'lat_men' or 'med_men' in the name.
     """
     if geometry_dict is None:
         geometry_dict = DEFAULT_GEOMETRY_FILES
@@ -853,6 +857,9 @@ def save_geometry_files(folder_save_bones, path_save_model, geometry_dict=None):
 
     for bone, geom_list in geometry_dict.items():
         for filename in geom_list:
+            if ('lat_men' in filename or 'med_men' in filename) and include_meniscus is False:
+                continue
+
             src = os.path.join(folder_save_bones, bone, filename)
             dst = os.path.join(geometry_dir, filename)
             shutil.copy(src, dst)
@@ -876,6 +883,7 @@ def finalize_osim_model(
     fatpad_min_proximity=0.0,
     fatpad_max_proximity=0.015,
     project_meniscal_to_tibia=False,
+    include_meniscus=True
 ):
     """Update OpenSim model with subject-specific data and save.
 
@@ -935,6 +943,8 @@ def finalize_osim_model(
         Fat pad contact proximity bounds (meters).
     project_meniscal_to_tibia : bool
         Whether to project meniscal ligament tibia attachments onto tibia surface.
+    include_meniscus : bool
+        Whether to include meniscus geometry and contact in the model.
 
     Returns
     -------
@@ -963,6 +973,7 @@ def finalize_osim_model(
         lig_musc_normal_vector_shift=lig_normal_shift,
         dict_ligament_stiffness_update=dict_lig_stiffness,
         dict_joints_coords_to_update=dict_joints_coords_to_update,
+        include_meniscus=include_meniscus
     )
 
     # Add femur bone mesh for prefemoral fat pad contact
@@ -1149,6 +1160,7 @@ def build_joint_model(
     triangle_density=3_000_000,
     folder_save_bones=None,
     seed=0,
+    include_meniscus=True
 ):
     """Build a subject-specific OpenSim knee model from OSIM-space meshes.
 
@@ -1300,6 +1312,9 @@ def build_joint_model(
         flags). Pinned at the top of the orchestrator so wrap-surface fitting
         and any downstream sampling are deterministic. Defaults to 0. Pass
         ``None`` to opt out.
+    include_meniscus : bool
+        Whether to include meniscus files in the final model's Geometry/ 
+        folder.
 
     Returns
     -------
@@ -1403,8 +1418,9 @@ def build_joint_model(
 
     fem_mesh_osim = bone_meshes["femur"]["bone"]
     fem_cart_mesh_osim = bone_meshes["femur"]["cart"]
-    fem_med_men_mesh_osim = bone_meshes["femur"]["med_men"]
-    fem_lat_men_mesh_osim = bone_meshes["femur"]["lat_men"]
+    if include_meniscus:
+        fem_med_men_mesh_osim = bone_meshes["femur"]["med_men"]
+        fem_lat_men_mesh_osim = bone_meshes["femur"]["lat_men"]
 
     # Articular surfaces
     print("  Extracting articular surfaces...")
@@ -1548,49 +1564,50 @@ def build_joint_model(
     # Apply ligament updates
     _apply_ligament_updates(dict_lig_musc_attach_params, tib_lig_updated, tib_lig_idx)
 
-    # -----------------------------------------------------------------------
-    # MENISCUS ARTICULATING SURFACES
-    # -----------------------------------------------------------------------
-    print("=== Meniscus Articulating Surfaces ===")
-    meniscus_center_mode = cfg("meniscus_center_mode", DEFAULT_MENISCUS_CENTER_MODE)
-    print(f"  meniscus_center_mode = {meniscus_center_mode!r}")
-    med_upper, med_lower, lat_upper, lat_lower = build_meniscus_articular_surfaces(
-        fem_med_men_mesh_osim,
-        fem_lat_men_mesh_osim,
-        fem_mesh_osim,
-        tib_mesh_osim,
-        tib_labeled_mesh,
-        tib_labeled_points,
-        mode=meniscus_center_mode,
-        config=config,
-    )
-
-    # Save meniscus meshes
-    for suffix in ["vtk", "stl"]:
-        _save_bone_intermediates(
-            folder_save_bones,
-            "femur",
-            **{
-                f"lat_men_osim.{suffix}": fem_lat_men_mesh_osim,
-                f"med_men_osim.{suffix}": fem_med_men_mesh_osim,
-                f"lat_men_upper_art_surf_osim.{suffix}": lat_upper,
-                f"lat_men_lower_art_surf_osim.{suffix}": lat_lower,
-                f"med_men_upper_art_surf_osim.{suffix}": med_upper,
-                f"med_men_lower_art_surf_osim.{suffix}": med_lower,
-            },
+    if include_meniscus:
+        # -----------------------------------------------------------------------
+        # MENISCUS ARTICULATING SURFACES
+        # -----------------------------------------------------------------------
+        print("=== Meniscus Articulating Surfaces ===")
+        meniscus_center_mode = cfg("meniscus_center_mode", DEFAULT_MENISCUS_CENTER_MODE)
+        print(f"  meniscus_center_mode = {meniscus_center_mode!r}")
+        med_upper, med_lower, lat_upper, lat_lower = build_meniscus_articular_surfaces(
+            fem_med_men_mesh_osim,
+            fem_lat_men_mesh_osim,
+            fem_mesh_osim,
+            tib_mesh_osim,
+            tib_labeled_mesh,
+            tib_labeled_points,
+            mode=meniscus_center_mode,
+            config=config,
         )
 
-    # -----------------------------------------------------------------------
-    # MENISCUS LIGAMENT INTERPOLATION
-    # -----------------------------------------------------------------------
-    print("=== Meniscus Ligament Interpolation ===")
+        # Save meniscus meshes
+        for suffix in ["vtk", "stl"]:
+            _save_bone_intermediates(
+                folder_save_bones,
+                "femur",
+                **{
+                    f"lat_men_osim.{suffix}": fem_lat_men_mesh_osim,
+                    f"med_men_osim.{suffix}": fem_med_men_mesh_osim,
+                    f"lat_men_upper_art_surf_osim.{suffix}": lat_upper,
+                    f"lat_men_lower_art_surf_osim.{suffix}": lat_lower,
+                    f"med_men_upper_art_surf_osim.{suffix}": med_upper,
+                    f"med_men_lower_art_surf_osim.{suffix}": med_lower,
+                },
+            )
 
-    interpolate_meniscus_ligaments(
-        dict_lig_musc_attach_params=dict_lig_musc_attach_params,
-        dict_bones=dict_bones,
-        fem_ref_center=fem_ref_center,
-        folder_ref_recons=folder_ref_recons,
-    )
+        # -----------------------------------------------------------------------
+        # MENISCUS LIGAMENT INTERPOLATION
+        # -----------------------------------------------------------------------
+        print("=== Meniscus Ligament Interpolation ===")
+
+        interpolate_meniscus_ligaments(
+            dict_lig_musc_attach_params=dict_lig_musc_attach_params,
+            dict_bones=dict_bones,
+            fem_ref_center=fem_ref_center,
+            folder_ref_recons=folder_ref_recons,
+        )
 
     # -----------------------------------------------------------------------
     # CORONARY LIGAMENT TIBIA ATTACHMENTS
@@ -1715,7 +1732,7 @@ def build_joint_model(
         shutil.copytree(path_base_osim_model, path_save_model)
 
     # Copy geometry files
-    save_geometry_files(folder_save_bones, path_save_model)
+    save_geometry_files(folder_save_bones, path_save_model, include_meniscus=include_meniscus)
 
     # Find the .osim file in the template
     osim_files = [f for f in os.listdir(path_base_osim_model) if f.endswith(".osim")]
@@ -1746,6 +1763,7 @@ def build_joint_model(
         fatpad_min_proximity=cfg("fatpad_min_proximity", 0.0),
         fatpad_max_proximity=cfg("fatpad_max_proximity", 0.015),
         project_meniscal_to_tibia=project_meniscal_to_tibia,
+        include_meniscus=include_meniscus
     )
 
     print(f"=== Model saved: {path_saved} ===")

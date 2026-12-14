@@ -28,7 +28,8 @@ def update_ligament_stiffness(model, ligament, linear_stiffness):
     force.set_linear_stiffness(round(linear_stiffness, ROUND_DIGITS))
 
 
-def update_body_geometry_meshfile(model, dict_body_geometries_update):
+def update_body_geometry_meshfile(model, dict_body_geometries_update, 
+                                  include_meniscus=True):
     """
     Repoints each body's attached visualization geometry to a new mesh file.
 
@@ -45,6 +46,7 @@ def update_body_geometry_meshfile(model, dict_body_geometries_update):
     Args:
         model: osim.Model
         dict_body_geometries_update: dict
+        include_meniscus: bool
 
     Notes:
     dict_body_geometries_update format:
@@ -54,6 +56,13 @@ def update_body_geometry_meshfile(model, dict_body_geometries_update):
         }
     }
     """
+    if not include_meniscus: # Remove meniscus entries
+        dict_body_geometries_update = {
+            body_name: body_dict
+            for body_name, body_dict in dict_body_geometries_update.items()
+            if not body_name.startswith("meniscus_")
+        }
+
     for body_name, body_dict in dict_body_geometries_update.items():
         body = osim.Body.safeDownCast(model.getBodySet().get(body_name))
         n_geo_osim = body.getPropertyByName("attached_geometry").size()
@@ -69,7 +78,8 @@ def update_body_geometry_meshfile(model, dict_body_geometries_update):
                 )
 
 
-def update_contact_mesh_files(model, dict_contact_mesh_files_update):
+def update_contact_mesh_files(model, dict_contact_mesh_files_update,
+                              include_meniscus=True):
     """
     Repoints each Smith2018ContactMesh to a new mesh file (and optional back file).
 
@@ -89,6 +99,7 @@ def update_contact_mesh_files(model, dict_contact_mesh_files_update):
     Args:
         model: osim.Model
         dict_contact_mesh_files_update: dict
+        include_meniscus: bool
 
     Notes:
     dict_contact_mesh_files_update format:
@@ -118,6 +129,9 @@ def update_contact_mesh_files(model, dict_contact_mesh_files_update):
     failed_updates = []
 
     for contact_name, contact_dict in dict_contact_mesh_files_update.items():
+        if "meniscus_" in contact_name and not include_meniscus:
+            continue
+                        
         contact_geometry = None
         actual_name_used = None
 
